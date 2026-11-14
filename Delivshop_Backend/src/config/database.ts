@@ -14,14 +14,18 @@ const isCloudDatabase =
 
 // Avoid conflicting SSL warnings between connectionString parameter and ssl option
 const cleanConnectionString = isCloudDatabase
-  ? ENV.DATABASE_URL.replace(/[?&]sslmode=[^&]+/, (match) => (match.startsWith('?') ? '?' : '')).replace(/\?$/, '')
+  ? ENV.DATABASE_URL
+      .replace(/[?&]sslmode=[^&]+/, (match) => (match.startsWith('?') ? '?' : ''))
+      .replace(/[?&]channel_binding=[^&]+/, (match) => (match.startsWith('?') ? '?' : ''))
+      .replace(/\?&/, '?')
+      .replace(/\?$/, '')
   : ENV.DATABASE_URL;
 
 export const dbPool = new Pool({
   connectionString: cleanConnectionString,
   max: 20,
   idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 5000,
+  connectionTimeoutMillis: 15000,
   ssl: isCloudDatabase ? { rejectUnauthorized: false } : false,
 });
 

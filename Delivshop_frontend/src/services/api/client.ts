@@ -1,12 +1,29 @@
 import { ApiResponse } from '../../types';
 
-const PRODUCTION_API_URL = 'https://delivshop-vuw7.vercel.app/api';
-const rawApiUrl = (import.meta as any).env?.VITE_API_URL?.trim();
-const API_BASE_URL = rawApiUrl
-  ? ((import.meta as any).env?.PROD && (rawApiUrl.includes('localhost') || rawApiUrl.includes('127.0.0.1'))
-      ? PRODUCTION_API_URL
-      : rawApiUrl)
-  : ((import.meta as any).env?.PROD ? PRODUCTION_API_URL : 'http://localhost:5000/api');
+const isBrowser = typeof window !== 'undefined';
+const isLocalhost = isBrowser && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+/**
+ * Dynamically resolves the API base URL without hardcoding any specific cloud/Vercel domains.
+ * Priority:
+ * 1. Environment variable VITE_API_URL (configured locally or in Vercel project settings)
+ * 2. Local development fallback: http://localhost:5000/api
+ * 3. Deployed production / preview environments: dynamically resolves to current origin (/api)
+ */
+function resolveApiBaseUrl(): string {
+  const envUrl = (import.meta as any).env?.VITE_API_URL?.trim();
+  if (envUrl) {
+    return envUrl.replace(/\/+$/, '');
+  }
+
+  if (isLocalhost) {
+    return 'http://localhost:5000/api';
+  }
+
+  return isBrowser ? `${window.location.origin}/api` : '/api';
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
 
 
 const ACCESS_TOKEN_KEY = 'delivshop_access_token';
