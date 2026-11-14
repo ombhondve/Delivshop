@@ -4,7 +4,7 @@ import { Sidebar, ActiveTab } from './Sidebar';
 
 interface LayoutProps {
   activeTab: ActiveTab;
-  onSelectTab: (tab: ActiveTab) => void;
+  onSelectTab: (tab: ActiveTab, subTab?: string) => void;
   children: React.ReactNode;
 }
 

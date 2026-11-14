@@ -1,33 +1,59 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, Suspense } from 'react';
 import { AuthProvider, useAuth } from '../features/auth/AuthContext';
 import { NavigationProvider, useNavigation } from '../context/NavigationContext';
 import { Layout } from '../components/layout/Layout';
-import { DashboardPage } from '../features/dashboard/DashboardPage';
-import { CompanyOverview } from '../features/companies/CompanyOverview';
-import { CompanyDetailPage } from '../features/companies/CompanyDetailPage';
-import { ShopOverview } from '../features/shops/ShopOverview';
-import { ShopDetailPage } from '../features/shops/ShopDetailPage';
-import { ProductCatalog } from '../features/products/ProductCatalog';
-import { OrdersList } from '../features/orders/OrdersList';
-import { ShopOrdersDispatchPage } from '../features/orders/ShopOrdersDispatchPage';
-import { DeliveriesTracking } from '../features/deliveries/DeliveriesTracking';
-import { ReportsSummary } from '../features/reports/ReportsSummary';
-import { DriversRoster } from '../features/drivers/DriversRoster';
-import { CollectionsLedger } from '../features/collections/CollectionsLedger';
-import { SettingsPage } from '../features/settings/SettingsPage';
+import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import { NotFoundPage } from '../components/layout/NotFoundPage';
 import { CinematicLoginExperience } from '../features/auth/locker/CinematicLoginExperience';
+
+// 11 Core Enterprise Module Hubs
+import { DashboardPage } from '../features/dashboard/DashboardPage';
+import { ProductCatalogHub } from '../features/products/ProductCatalogHub';
+import { OrdersPipelineHub } from '../features/orders/OrdersPipelineHub';
+import { StockMasterHub } from '../features/inventory/StockMasterHub';
+import { DispatchCommandHub } from '../features/distribution/DispatchCommandHub';
+import { RetailerHub } from '../features/retailers/RetailerHub';
+import { SupplierHub } from '../features/suppliers/SupplierHub';
+import { FinanceHub } from '../features/finance/FinanceHub';
+import { ReportsCenterHub } from '../features/reports/ReportsCenterHub';
+import { EmployeesHub } from '../features/employees/EmployeesHub';
+import { SettingsPage } from '../features/settings/SettingsPage';
+
+// Entity Deep-Link Detail Views
+import { CompanyDetailPage } from '../features/companies/CompanyDetailPage';
+import { ShopDetailPage } from '../features/shops/ShopDetailPage';
 import { DriverDetailPage } from '../features/drivers/DriverDetailPage';
 import { VehicleDetailPage } from '../features/vehicles/VehicleDetailPage';
 import { RouteDetailPage } from '../features/routes/RouteDetailPage';
 
+// Legacy Views & Fallbacks
+import { CompanyOverview } from '../features/companies/CompanyOverview';
+import { ShopOverview } from '../features/shops/ShopOverview';
+import { DriversRoster } from '../features/drivers/DriversRoster';
 import { VehiclesOverview } from '../features/vehicles/VehiclesOverview';
 import { RoutesOverview } from '../features/routes/RoutesOverview';
 import { AssignmentsOverview } from '../features/assignments/AssignmentsOverview';
-import { ErrorBoundary } from '../components/common/ErrorBoundary';
+import { ShopOrdersDispatchPage } from '../features/orders/ShopOrdersDispatchPage';
+import { DeliveriesTracking } from '../features/deliveries/DeliveriesTracking';
+import { CollectionsLedger } from '../features/collections/CollectionsLedger';
 
 const MainContent: React.FC = () => {
-  const { path, activeTab, selectTab, shopId, companyId, driverId, vehicleId, routeId, isNotFound, isLogin, navigate } = useNavigation();
+  const {
+    path,
+    activeTab,
+    subTab,
+    selectTab,
+    shopId,
+    companyId,
+    driverId,
+    vehicleId,
+    routeId,
+    isNotFound,
+    isLogin,
+    navigate,
+    activeWarehouse,
+  } = useNavigation();
+
   const { user, loading } = useAuth();
 
   // If unauthenticated and on a protected route, safely redirect to /login?redirect=...
@@ -37,15 +63,15 @@ const MainContent: React.FC = () => {
       const safeDestination =
         destination.startsWith('/') && !destination.startsWith('//') && !destination.includes('://')
           ? destination
-          : '/admin/dashboard';
+          : '/dashboard';
       navigate(`/login?redirect=${encodeURIComponent(safeDestination)}`);
     }
   }, [loading, user, isLogin, path, navigate]);
 
-  // If already authenticated and visiting /login directly, redirect to /admin/dashboard
+  // If already authenticated and visiting /login directly, redirect to /dashboard
   useEffect(() => {
     if (!loading && user && isLogin) {
-      navigate('/admin/dashboard');
+      navigate('/dashboard');
     }
   }, [loading, user, isLogin, navigate]);
 
@@ -55,89 +81,114 @@ const MainContent: React.FC = () => {
       <div className="login-screen-wrapper" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
         <div style={{ textAlign: 'center', color: '#64748B' }}>
           <div className="status-dot-idle" style={{ margin: '0 auto 16px auto', width: '12px', height: '12px' }} />
-          <p style={{ fontFamily: 'Inter, sans-serif', fontSize: '13px', fontWeight: 600, color: '#20342C' }}>
-            Connecting to Delivshop Facility...
+          <p style={{ fontFamily: 'Inter, sans-serif', fontSize: '13.5px', fontWeight: 600, color: '#064E3B' }}>
+            Connecting to Delivshop Enterprise ERP ({activeWarehouse.name})...
           </p>
         </div>
       </div>
     );
   }
 
-  // Authentication gate: unauthenticated users enter via Palette 9 login screen
+  // Authentication gate: unauthenticated users enter via CinematicLoginExperience
   if (!user) {
     return <CinematicLoginExperience />;
   }
 
-  const renderTabContent = () => {
+  const renderModuleView = () => {
     if (isNotFound) {
       return <NotFoundPage />;
     }
 
-    // Dedicated Company Details page when route is /companies/:companyId or /admin/companies/:companyId
-    if (activeTab === 'companies' && companyId) {
+    // Dedicated entity detail pages for deep linking
+    if (companyId) {
       return <CompanyDetailPage companyId={companyId} />;
     }
-
-    // Dedicated Shop Details page when route is /shops/:shopId or /admin/shops/:shopId
-    if (activeTab === 'shops' && shopId) {
+    if (shopId && activeTab === 'shops') {
       return <ShopDetailPage shopId={shopId} />;
     }
-
-    // Dedicated Driver Details page when route is /drivers/:driverId or /admin/drivers/:driverId
-    if (activeTab === 'drivers' && driverId) {
+    if (driverId) {
       return <DriverDetailPage driverId={driverId} />;
     }
-
-    // Dedicated Vehicle Details page when route is /vehicles/:vehicleId or /admin/vehicles/:vehicleId
-    if (activeTab === 'vehicles' && vehicleId) {
+    if (vehicleId) {
       return <VehicleDetailPage vehicleId={vehicleId} />;
     }
-
-    // Dedicated Route Details page when route is /routes/:routeId or /admin/routes/:routeId
-    if (activeTab === 'routes' && routeId) {
+    if (routeId) {
       return <RouteDetailPage routeId={routeId} />;
     }
 
+    // 11 Core Enterprise ERP Modules
     switch (activeTab) {
       case 'dashboard':
         return <DashboardPage />;
-      case 'drivers':
-        return <DriversRoster />;
-      case 'vehicles':
-        return <VehiclesOverview />;
-      case 'routes':
-        return <RoutesOverview onDispatchRun={() => selectTab('assignments')} />;
-      case 'assignments':
-        return <AssignmentsOverview />;
-      case 'companies':
-        return <CompanyOverview />;
-      case 'shops':
-        return <ShopOverview />;
+
       case 'products':
-        return <ProductCatalog />;
+        return <ProductCatalogHub />;
+
       case 'orders':
-        return <OrdersList />;
-      case 'shop-orders':
-        return <ShopOrdersDispatchPage />;
-      case 'deliveries':
-        return <DeliveriesTracking />;
-      case 'collections':
-        return <CollectionsLedger />;
+        return <OrdersPipelineHub />;
+
+      case 'inventory':
+        return <StockMasterHub />;
+
+      case 'distribution':
+        return <DispatchCommandHub />;
+
+      case 'retailers':
+        return <RetailerHub />;
+
+      case 'suppliers':
+        return <SupplierHub />;
+
+      case 'finance':
+        return <FinanceHub />;
+
       case 'reports':
-        return <ReportsSummary />;
+        return <ReportsCenterHub />;
+
+      case 'employees':
+        return <EmployeesHub />;
+
       case 'settings':
         return <SettingsPage />;
+
+      // Backward compatible legacy views
+      case 'shops':
+        return <ShopOverview />;
+
+      case 'companies':
+        return <CompanyOverview />;
+
+      case 'drivers':
+        return <DriversRoster />;
+
+      case 'vehicles':
+        return <VehiclesOverview />;
+
+      case 'routes':
+        return <RoutesOverview onDispatchRun={() => selectTab('distribution', 'dispatch')} />;
+
+      case 'assignments':
+        return <AssignmentsOverview />;
+
+      case 'shop-orders':
+        return <ShopOrdersDispatchPage />;
+
+      case 'deliveries':
+        return <DeliveriesTracking />;
+
+      case 'collections':
+        return <CollectionsLedger />;
+
       default:
         return <NotFoundPage />;
     }
   };
 
-  // Authenticated application: smooth entrance transition into dashboard
   return (
     <div className="dashboard-entrance-wrapper">
       <Layout activeTab={activeTab} onSelectTab={selectTab}>
-        <ErrorBoundary key={activeTab}>
-          {renderTabContent()}
+        <ErrorBoundary key={`${activeTab}-${subTab || 'root'}`}>
+          {renderModuleView()}
         </ErrorBoundary>
       </Layout>
     </div>
