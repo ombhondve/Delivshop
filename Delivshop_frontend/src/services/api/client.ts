@@ -208,7 +208,7 @@ export async function apiClient<T>(endpoint: string, options: RequestOptions = {
   const url = `${API_BASE_URL.replace(/\/$/, '')}/${cleanEndpoint}`;
 
   let response: Response;
-  const timeoutMs = (options as any).timeoutMs || 10000;
+  const timeoutMs = (options as any).timeoutMs || 30000;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   const combinedSignal = options.signal || controller.signal;
